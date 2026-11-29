@@ -12,6 +12,7 @@ use App\Services\AI\OpenAiClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 const AI_ADMIN_PASSWORD = 'platform-pass-123';
 
@@ -189,4 +190,29 @@ test('the connection test reports plain results and never shows provider text or
     expect(session('flash.type'))->toBe('error')->and(session('flash.message'))->not->toContain('sk-ant')->not->toContain('secret provider detail');
 
     expect(PlatformAuditLog::where('action', 'ai.connection_tested')->count())->toBe(2);
+});
+
+test('the transcription and speech connection tests send tiny generated audio only, and clean up', function () {
+    Storage::fake('local');
+    aiSignedIn()->put('/platform/ai', aiPayload());
+    Http::fake([
+        'api.openai.example.com/v1/audio/transcriptions' => Http::response(['text' => '']),
+        'api.openai.example.com/v1/audio/speech' => Http::sequence()->push("ID3\x04\x00\x00fakemp3")->push('{"error":"nope"}'),
+    ]);
+
+    test()->post('/platform/ai/test', ['kind' => 'transcription'])->assertRedirect('/platform/ai');
+    expect(session('flash.type'))->toBe('success')->and(Storage::disk('local')->allFiles('ai-test'))->toBe([]);
+    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/audio/transcriptions') && $r->hasHeader('Authorization', 'Bearer sk-secret-transcribe'));
+
+    test()->post('/platform/ai/test', ['kind' => 'speech'])->assertRedirect('/platform/ai');
+    expect(session('flash.type'))->toBe('success');
+
+    test()->post('/platform/ai/test', ['kind' => 'speech'])->assertRedirect('/platform/ai');
+    expect(session('flash.type'))->toBe('error')->and(session('flash.message'))->toContain('MP3');
+});
+
+test('a capability test with incomplete settings says what is missing', function () {
+    aiSignedIn()->put('/platform/ai', aiPayload(['transcription_base_url' => '', 'transcription_api_key' => '']));
+    test()->post('/platform/ai/test', ['kind' => 'transcription'])->assertRedirect('/platform/ai');
+    expect(session('flash.type'))->toBe('error')->and(session('flash.message'))->toContain('transcription settings are incomplete');
 });

@@ -114,8 +114,8 @@ function save(): void {
     });
 }
 
-function testConnection(): void {
-    router.post(test().url, {}, { preserveScroll: true });
+function testConnection(kind: 'text' | 'transcription' | 'speech'): void {
+    router.post(test().url, { kind }, { preserveScroll: true });
 }
 </script>
 
@@ -235,7 +235,7 @@ function testConnection(): void {
                     type="button"
                     variant="outline"
                     size="sm"
-                    @click="testConnection"
+                    @click="testConnection('text')"
                     >Test text connection (save first)</Button
                 >
             </div>
@@ -322,6 +322,15 @@ function testConnection(): void {
                 >
                     {{ form.errors.transcription_model }}
                 </p>
+            </div>
+            <div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    @click="testConnection('transcription')"
+                    >Test transcription connection (save first)</Button
+                >
             </div>
         </Card>
 
@@ -416,6 +425,15 @@ function testConnection(): void {
                         {{ form.errors.speech_voice }}
                     </p>
                 </div>
+            </div>
+            <div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    @click="testConnection('speech')"
+                    >Test speech connection (save first)</Button
+                >
             </div>
         </Card>
 

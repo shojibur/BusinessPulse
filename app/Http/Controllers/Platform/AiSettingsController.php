@@ -63,7 +63,8 @@ class AiSettingsController extends Controller
 
     public function test(Request $request, TestAiConnection $action): RedirectResponse
     {
-        $result = $action->handle($request->user());
+        $kind = in_array($request->input('kind'), ['transcription', 'speech'], true) ? $request->input('kind') : 'text';
+        $result = $action->handle($request->user(), $kind);
         $result['ok'] ? Flash::success($result['message']) : Flash::error($result['message']);
 
         return to_route('platform.ai.edit');
